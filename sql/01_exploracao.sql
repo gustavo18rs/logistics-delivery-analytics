@@ -1,4 +1,5 @@
-
+-- distribuição dos pedidos por status
+-- o total geral serve de base para calcular a participação de cada status.
 SELECT
     order_status AS status_pedido,
     COUNT(*) AS total_pedidos,

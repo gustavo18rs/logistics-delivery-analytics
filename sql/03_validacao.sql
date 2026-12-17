@@ -1,8 +1,12 @@
-select oo.order_id,
-oo.order_status,
-oo.order_delivered_customer_date,
-oo.order_estimated_delivery_date 
-from olist_orders oo 
-where order_status in ('delivered')
-and (order_delivered_customer_date is null
-or oo.order_estimated_delivery_date is null)
+-- pedidos entregues sem as datas necessárias para calcular o sla
+SELECT
+    oo.order_id,
+    oo.order_status,
+    oo.order_delivered_customer_date,
+    oo.order_estimated_delivery_date
+FROM olist_orders oo
+WHERE order_status IN ('delivered')
+    AND (
+        order_delivered_customer_date IS NULL
+        OR oo.order_estimated_delivery_date IS NULL
+    );

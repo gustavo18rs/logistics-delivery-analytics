@@ -1,55 +1,57 @@
-with performance_mensal as (
-select date_trunc('month', order_delivered_customer_date)::date as MES,
-COUNT (*) as TOTAL_ENTREGAS,
-sum
-(case when order_estimated_delivery_date::date >= order_delivered_customer_date::date then 1
+-- evolução mensal das entregas e da taxa de atraso
+WITH performance_mensal AS (
+    SELECT
+        DATE_TRUNC('month', order_delivered_customer_date)::DATE AS mes,
+        COUNT(*) AS total_entregas,
+        SUM(
+            CASE
+                WHEN order_estimated_delivery_date::DATE >= order_delivered_customer_date::DATE THEN 1
+                ELSE 0
+            END
+        ) AS entregas_no_prazo,
+        SUM(
+            CASE
+                WHEN order_estimated_delivery_date::DATE < order_delivered_customer_date::DATE THEN 1
+                ELSE 0
+            END
+        ) AS entregas_atrasadas,
+        ROUND(
+            AVG(
+                CASE
+                    WHEN order_estimated_delivery_date::DATE < order_delivered_customer_date::DATE THEN 1.0
+                    ELSE 0.0
+                END
+            ) * 100, 2
+        ) AS pct_atrasado
+    FROM olist_orders oo
+    WHERE order_status IN ('delivered')
+        AND order_estimated_delivery_date IS NOT NULL
+        AND order_delivered_customer_date IS NOT NULL
+        AND order_purchase_timestamp IS NOT NULL
+        AND order_delivered_customer_date >= order_purchase_timestamp
+    GROUP BY 1
+),
 
-else 0
-
-end) as entregas_no_prazo,
-
-sum
-(case when order_estimated_delivery_date::date < order_delivered_customer_date::date then 1
-
-else 0
-
-end) as entregas_atrasadas,
-ROUND
-(
-
-AVG(
-
-case when order_estimated_delivery_date::date < order_delivered_customer_date::date then 1.0
-
-else 0.0
-
-end) * 100, 2 ) as pct_atrasado
-from olist_orders oo 
-where order_status in ('delivered')
-and order_estimated_delivery_date is not NULL
-and order_delivered_customer_date is not NULL
-and order_purchase_timestamp is not null
-and ORDER_DELIVERED_CUSTOMER_DATE >= ORDER_PURCHASE_TIMESTAMP
-
-group by 1),
-
-tabela_mes_anterior as (
-select *,
-lag(pct_atrasado) over (order by mes asc) as mes_anterior
-from performance_mensal
+tabela_mes_anterior AS (
+    -- recupera a taxa de atraso do mês anterior disponível na base.
+    SELECT
+        *,
+        LAG(pct_atrasado) OVER (ORDER BY mes ASC) AS mes_anterior
+    FROM performance_mensal
 )
 
-SELECT 
-to_char(mes, 'mm/yyyy') mes_formatado,
-TOTAL_ENTREGAS,
-sum(total_entregas) 
-over (order by mes asc
-rows between unbounded preceding and current row) as entregas_acumuladas,
-entregas_no_prazo,
-entregas_atrasadas,
-pct_atrasado,
-mes_anterior,
-round
-((pct_atrasado - mes_anterior)::numeric, 2) as variacao_pp
+SELECT
+    TO_CHAR(mes, 'mm/yyyy') mes_formatado,
+    total_entregas,
+    SUM(total_entregas) OVER (
+        ORDER BY mes ASC
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS entregas_acumuladas,
+    entregas_no_prazo,
+    entregas_atrasadas,
+    pct_atrasado,
+    mes_anterior,
+    -- variação em pontos percentuais, não em percentual de crescimento.
+    ROUND((pct_atrasado - mes_anterior)::NUMERIC, 2) AS variacao_pp
 FROM tabela_mes_anterior
-ORDER BY mes asc;
+ORDER BY mes ASC;

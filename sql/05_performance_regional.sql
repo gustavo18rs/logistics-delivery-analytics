@@ -1,57 +1,47 @@
-select 
-
-c.customer_state as estado,
-
-count(*) as total_entregas,
-
-sum
-(case when o.order_estimated_delivery_date::date >= o.order_delivered_customer_date::date then 1
-
-else 0
-
-end) as entregas_no_prazo,
-
-sum
-(case when o.order_estimated_delivery_date::date < o.order_delivered_customer_date::date then 1
-
-else 0
-
-end) as entregas_atrasadas,
-ROUND(
-
-AVG(
-
-case when o.order_estimated_delivery_date::date >= o.order_delivered_customer_date::date then 1.0
-
-else 0.0
-
-end) * 100,2 ) as pct_no_prazo,
-
-ROUND
-(
-
-AVG(
-
-case when o.order_estimated_delivery_date::date < o.order_delivered_customer_date::date then 1.0
-
-else 0.0
-
-end) * 100, 2 ) as pct_atrasado,
-
-round
-(avg(extract(epoch from(o.order_delivered_customer_date::timestamp - o.order_purchase_timestamp::timestamp))) / 86400.0 , 2) as lead_time_medio
-
-from olist_orders as o
-
-inner join olist_customers as c
-on o.customer_id = c.customer_id
-
-where o.order_status in ('delivered')
-and o.order_estimated_delivery_date is not NULL
-and o.order_delivered_customer_date is not NULL
-and o.order_purchase_timestamp is not null
-and o.ORDER_DELIVERED_CUSTOMER_DATE >= o.ORDER_PURCHASE_TIMESTAMP
-
-group by c.customer_state
-order by pct_atrasado desc
-
+-- desempenho das entregas por estado do cliente
+SELECT
+    c.customer_state AS estado,
+    COUNT(*) AS total_entregas,
+    SUM(
+        CASE
+            WHEN o.order_estimated_delivery_date::DATE >= o.order_delivered_customer_date::DATE THEN 1
+            ELSE 0
+        END
+    ) AS entregas_no_prazo,
+    SUM(
+        CASE
+            WHEN o.order_estimated_delivery_date::DATE < o.order_delivered_customer_date::DATE THEN 1
+            ELSE 0
+        END
+    ) AS entregas_atrasadas,
+    ROUND(
+        AVG(
+            CASE
+                WHEN o.order_estimated_delivery_date::DATE >= o.order_delivered_customer_date::DATE THEN 1.0
+                ELSE 0.0
+            END
+        ) * 100, 2
+    ) AS pct_no_prazo,
+    ROUND(
+        AVG(
+            CASE
+                WHEN o.order_estimated_delivery_date::DATE < o.order_delivered_customer_date::DATE THEN 1.0
+                ELSE 0.0
+            END
+        ) * 100, 2
+    ) AS pct_atrasado,
+    ROUND(
+        AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date::TIMESTAMP - o.order_purchase_timestamp::TIMESTAMP))) / 86400.0,
+        2
+    ) AS lead_time_medio
+FROM olist_orders AS o
+INNER JOIN olist_customers AS c
+    ON o.customer_id = c.customer_id
+WHERE o.order_status IN ('delivered')
+    AND o.order_estimated_delivery_date IS NOT NULL
+    AND o.order_delivered_customer_date IS NOT NULL
+    AND o.order_purchase_timestamp IS NOT NULL
+    AND o.order_delivered_customer_date >= o.order_purchase_timestamp
+GROUP BY c.customer_state
+-- estados com maior percentual de atraso aparecem primeiro.
+ORDER BY pct_atrasado DESC;
